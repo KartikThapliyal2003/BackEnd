@@ -1,16 +1,27 @@
 import {
   Body,
   Controller,
+  Get,
+  Param,
+  Patch,
   Post,
+  Req,
+  UseGuards,
   UseInterceptors,
   UploadedFiles,
-  UseGuards,
-  Req,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { AuthDto, SignInDto } from './dto';
+import {
+  AuthDto,
+  SignInDto,
+  VerifyEmailDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  UpdateProfileDto,
+} from './dto';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { JwtGuard } from './guard/jwt.guard';
+import { VerifiedGuard } from './guard/verified.guard';
 import { Request } from 'express';
 import { JwtPayload } from './types';
 
@@ -28,8 +39,43 @@ export class AuthController {
     return this.authService.signIn(dto);
   }
 
-  @Post('upload-documents')
+  @Post('verify-email')
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto);
+  }
+
+  @Post('resend-verification/:email')
+  resendVerification(@Param('email') email: string) {
+    return this.authService.resendVerificationEmail(email);
+  }
+
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
+  }
+
+  @Get('profile')
   @UseGuards(JwtGuard)
+  getProfile(@Req() req: Request & { user: JwtPayload }) {
+    return this.authService.getProfile(req.user.sub);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtGuard, VerifiedGuard)
+  updateProfile(
+    @Req() req: Request & { user: JwtPayload },
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.authService.updateProfile(req.user.sub, dto);
+  }
+
+  @Post('upload-documents')
+  @UseGuards(JwtGuard, VerifiedGuard)
   @UseInterceptors(
     FileFieldsInterceptor([
       { name: 'adharCard', maxCount: 1 },

@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export class AuthDto {
   @IsEmail()
@@ -14,22 +14,22 @@ export class AuthDto {
   name: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   phone: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   address: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   vehicleNumber: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   vehicleModel: string;
 
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   vehicleYear: string;
 }

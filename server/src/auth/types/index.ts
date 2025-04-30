@@ -11,6 +11,11 @@ export interface User {
   rcBookUrl: string;
   drivingLicenseUrl: string;
   hashedPassword: string;
+  isEmailVerified: boolean;
+  verificationToken: string | null;
+  verificationTokenExpires: Date | null;
+  passwordResetToken: string | null;
+  passwordResetTokenExpires: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,6 +23,7 @@ export interface User {
 export interface JwtPayload {
   sub: string;
   email: string;
+  verified: boolean;
 }
 
 export interface JwtToken {

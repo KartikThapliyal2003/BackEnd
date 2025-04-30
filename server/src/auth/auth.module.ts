@@ -7,15 +7,24 @@ import { StorageService } from './storage/storage.service';
 import { JwtStrategy } from './strategy/jwt.strategy';
 import { MulterModule } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import { EmailService } from './email/email.service';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
     JwtModule.register({}),
+    ScheduleModule.forRoot(),
     MulterModule.register({
       storage: memoryStorage(),
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, SupabaseService, StorageService, JwtStrategy],
+  providers: [
+    AuthService,
+    SupabaseService,
+    StorageService,
+    JwtStrategy,
+    EmailService,
+  ],
 })
 export class AuthModule {}
