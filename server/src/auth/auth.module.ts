@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
 import { JwtModule } from '@nestjs/jwt';
 import { SupabaseService } from './supabase/supabase.service';
 import { StorageService } from './storage/storage.service';
@@ -9,6 +7,11 @@ import { MulterModule } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { EmailService } from './email/email.service';
 import { ScheduleModule } from '@nestjs/schedule';
+import { PhoneModule } from './phone/phone.module';
+import { UserController } from './user/user.controller';
+import { UserService } from './user/user.service';
+import { DriverController } from './driver/driver.controller';
+import { DriverService } from './driver/driver.service';
 
 @Module({
   imports: [
@@ -17,14 +20,16 @@ import { ScheduleModule } from '@nestjs/schedule';
     MulterModule.register({
       storage: memoryStorage(),
     }),
+    PhoneModule,
   ],
-  controllers: [AuthController],
+  controllers: [DriverController, UserController],
   providers: [
-    AuthService,
+    DriverService,
     SupabaseService,
     StorageService,
     JwtStrategy,
     EmailService,
+    UserService,
   ],
 })
 export class AuthModule {}

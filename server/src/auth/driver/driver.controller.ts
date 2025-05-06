@@ -10,7 +10,12 @@ import {
   UseInterceptors,
   UploadedFiles,
 } from '@nestjs/common';
-import { AuthService } from './auth.service';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { Request } from 'express';
+import { JwtGuard } from '../guard/jwt.guard';
+import { VerifiedGuard } from '../guard/verified.guard';
+import { JwtPayload } from '../types';
+import { DriverService } from './driver.service';
 import {
   AuthDto,
   SignInDto,
@@ -18,51 +23,46 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
   UpdateProfileDto,
-} from './dto';
-import { FileFieldsInterceptor } from '@nestjs/platform-express';
-import { JwtGuard } from './guard/jwt.guard';
-import { VerifiedGuard } from './guard/verified.guard';
-import { Request } from 'express';
-import { JwtPayload } from './types';
+} from '../dto';
 
-@Controller('auth')
-export class AuthController {
-  constructor(private authService: AuthService) {}
+@Controller('auth/drivers')
+export class DriverController {
+  constructor(private driverService: DriverService) {}
 
   @Post('signup')
   signUp(@Body() dto: AuthDto) {
-    return this.authService.signUp(dto);
+    return this.driverService.signUp(dto);
   }
 
   @Post('signin')
   signIn(@Body() dto: SignInDto) {
-    return this.authService.signIn(dto);
+    return this.driverService.signIn(dto);
   }
 
   @Post('verify-email')
   verifyEmail(@Body() dto: VerifyEmailDto) {
-    return this.authService.verifyEmail(dto);
+    return this.driverService.verifyEmail(dto);
   }
 
   @Post('resend-verification/:email')
   resendVerification(@Param('email') email: string) {
-    return this.authService.resendVerificationEmail(email);
+    return this.driverService.resendVerificationEmail(email);
   }
 
   @Post('forgot-password')
   forgotPassword(@Body() dto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(dto);
+    return this.driverService.forgotPassword(dto);
   }
 
   @Post('reset-password')
   resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto);
+    return this.driverService.resetPassword(dto);
   }
 
   @Get('profile')
   @UseGuards(JwtGuard)
   getProfile(@Req() req: Request & { user: JwtPayload }) {
-    return this.authService.getProfile(req.user.sub);
+    return this.driverService.getProfile(req.user.sub);
   }
 
   @Patch('profile')
@@ -71,7 +71,7 @@ export class AuthController {
     @Req() req: Request & { user: JwtPayload },
     @Body() dto: UpdateProfileDto,
   ) {
-    return this.authService.updateProfile(req.user.sub, dto);
+    return this.driverService.updateProfile(req.user.sub, dto);
   }
 
   @Post('upload-documents')
@@ -92,7 +92,7 @@ export class AuthController {
     },
     @Req() req: Request & { user: JwtPayload },
   ) {
-    return this.authService.uploadDocuments(
+    return this.driverService.uploadDocuments(
       req.user.sub,
       files.adharCard[0],
       files.rcBook[0],

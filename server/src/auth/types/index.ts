@@ -20,9 +20,21 @@ export interface User {
   updatedAt: Date;
 }
 
+export interface AppUser {
+  id: string;
+  phone: string;
+  name?: string;
+  gender?: string;
+  email?: string;
+  pfpUrl?: string;
+  phoneVerified: boolean;
+  createdAt: Date;
+}
+
 export interface JwtPayload {
   sub: string;
-  email: string;
+  email?: string;
+  phone?: string;
   verified: boolean;
 }
 

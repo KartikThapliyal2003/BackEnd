@@ -4,3 +4,6 @@ export * from './verify-email.dto';
 export * from './forgot-password.dto';
 export * from './reset-password.dto';
 export * from './update-profile.dto';
+export * from './user-signup.dto';
+export * from './verify-phone.dto';
+export * from './user-update-profile.dto';
