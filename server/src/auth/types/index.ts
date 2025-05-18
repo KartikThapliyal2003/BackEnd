@@ -1,3 +1,5 @@
+import { Request } from 'express';
+
 export interface User {
   id: string;
   name: string;
@@ -33,11 +35,25 @@ export interface AppUser {
 
 export interface JwtPayload {
   sub: string;
+  phone: string;
+  isDriver: boolean;
+  status: string;
   email?: string;
-  phone?: string;
-  verified: boolean;
+  iat?: number;
+  exp?: number;
+}
+
+export interface RefreshTokenPayload {
+  sub: string;
+  tokenId: string;
+  iat?: number;
+  exp?: number;
 }
 
 export interface JwtToken {
   access_token: string;
+}
+
+export interface RequestWithUser extends Request {
+  user: JwtPayload;
 }

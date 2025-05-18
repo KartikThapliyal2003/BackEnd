@@ -1,36 +1,49 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
-import * as path from 'path';
-import * as crypto from 'crypto';
 
 @Injectable()
 export class StorageService {
-  constructor(private readonly supabaseService: SupabaseService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly supabaseService: SupabaseService,
+  ) {}
 
   async uploadFile(
     file: Express.Multer.File,
-    userId: string,
-    documentType: string,
+    bucket: string,
+    path: string,
   ): Promise<string> {
-    const fileExt = path.extname(file.originalname);
-    const fileName = `${userId}/${documentType}_${crypto.randomUUID()}${fileExt}`;
-
     const { data, error } = await this.supabaseService
       .getClient()
-      .storage.from('user_documents')
-      .upload(fileName, file.buffer, {
+      .storage.from(bucket)
+      .upload(path, file.buffer, {
         contentType: file.mimetype,
+        upsert: true,
       });
 
     if (error) {
-      throw new Error(`Upload failed: ${error.message}`);
+      throw new Error(`Failed to upload file: ${error.message}`);
     }
 
-    const { data: urlData } = this.supabaseService
+    const {
+      data: { publicUrl },
+    } = this.supabaseService
       .getClient()
-      .storage.from('user_documents')
-      .getPublicUrl(fileName);
+      .storage.from(bucket)
+      .getPublicUrl(path);
 
-    return urlData.publicUrl;
+    return publicUrl;
+  }
+
+  async deleteFile(bucket: string, path: string): Promise<void> {
+    const { error } = await this.supabaseService
+      .getClient()
+      .storage.from(bucket)
+      .remove([path]);
+
+    if (error) {
+      throw new Error(`Failed to delete file: ${error.message}`);
+    }
   }
 }

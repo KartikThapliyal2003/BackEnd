@@ -1,35 +1,75 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsPhoneNumber,
+  IsString,
+  ValidateIf,
+} from 'class-validator';
 
-export class AuthDto {
-  @IsEmail()
-  @IsNotEmpty()
-  email: string;
+export class SendOtpDto {
+  @IsPhoneNumber()
+  phone: string;
+}
+
+export class VerifyOtpDto {
+  @IsPhoneNumber()
+  phone: string;
 
   @IsString()
-  @IsNotEmpty()
-  password: string;
+  otp: string;
 
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @IsString()
+  @IsBoolean()
   @IsOptional()
+  isDriver?: boolean;
+}
+
+export class UploadDriverDocumentDto {
+  @IsString()
+  documentType: 'license' | 'insurance' | 'registration' | 'adhar';
+}
+
+export class SignUpDto {
+  @IsPhoneNumber()
   phone: string;
 
   @IsString()
   @IsOptional()
-  address: string;
+  name?: string;
+
+  @IsEmail()
+  @IsOptional()
+  email?: string;
 
   @IsString()
   @IsOptional()
-  vehicleNumber: string;
+  profilePicture?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  isDriver?: boolean;
+}
+
+export class UpdateProfileDto {
+  @IsString()
+  @IsOptional()
+  name?: string;
 
   @IsString()
   @IsOptional()
-  vehicleModel: string;
+  email?: string;
 
+  @IsBoolean()
+  @IsOptional()
+  isDriver?: boolean;
+
+  @ValidateIf((o) => o.isDriver === true)
   @IsString()
   @IsOptional()
-  vehicleYear: string;
+  licenseNumber?: string;
+
+  @ValidateIf((o) => o.isDriver === true)
+  @IsString()
+  @IsOptional()
+  address?: string;
 }
