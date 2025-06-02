@@ -1,0 +1,55 @@
+import { IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
+import { Transform } from 'class-transformer';
+
+export class CreateRideDto {
+  pickup_location: {
+    latitude: number;
+    longitude: number;
+  };
+  dropoff_location: {
+    latitude: number;
+    longitude: number;
+  };
+  pickup_address: string;
+  dropoff_address: string;
+  vehicle_type: string;
+  promo_code?: string;
+}
+
+export class RideResponseDto {
+  ride_id: string;
+  user_id: string;
+  driver_id?: string;
+  vehicle_id?: string;
+  pickup_location: string;
+  dropoff_location: string;
+  pickup_address: string;
+  dropoff_address: string;
+  request_time: Date;
+  pickup_time?: Date;
+  dropoff_time?: Date;
+  status: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+  cancellation_reason?: string;
+  base_fare?: number;
+  distance_fare?: number;
+  total_fare?: number;
+  distance: number;
+  promo_code_id?: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export class CancelRideDto {
+  @IsString()
+  reason: string;
+}
+
+export class RideQueryDto {
+  @IsUUID()
+  @IsOptional()
+  ride_id?: string;
+
+  @IsString()
+  @IsOptional()
+  status?: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
+}

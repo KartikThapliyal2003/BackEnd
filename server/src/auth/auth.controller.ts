@@ -11,8 +11,13 @@ import {
   Res,
   UnauthorizedException,
   BadRequestException,
+  ForbiddenException,
+  UploadedFiles,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  FileInterceptor,
+  FileFieldsInterceptor,
+} from '@nestjs/platform-express';
 import { Request, Response } from 'express';
 import {
   SendOtpDto,
@@ -49,7 +54,7 @@ export class AuthController {
   ) {
     const refreshToken = req.cookies.refresh_token;
     if (!refreshToken) {
-      throw new BadRequestException('No refresh token provided');
+      throw new ForbiddenException('No refresh token provided');
     }
     return this.authService.refreshToken(refreshToken, res);
   }
@@ -79,7 +84,6 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('profile')
   async getProfile(@Req() req: RequestWithUser) {
-    console.log('getProfile called with user ID:', req.user.sub);
     return this.authService.getProfile(req.user.sub);
   }
 
@@ -89,7 +93,6 @@ export class AuthController {
     @Req() req: RequestWithUser,
     @Body() dto: UpdateProfileDto,
   ) {
-    console.log('DTO for update profile:', dto);
     return this.authService.updateProfile(req.user.sub, dto);
   }
 
@@ -106,17 +109,24 @@ export class AuthController {
   // Driver specific routes
   @UseGuards(JwtAuthGuard)
   @Post('driver/documents')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'licenseFile', maxCount: 1 },
+      { name: 'insuranceFile', maxCount: 1 },
+      { name: 'rcFile', maxCount: 1 },
+    ]),
+  )
   async uploadDriverDocument(
     @Req() req: RequestWithUser,
     @Body() dto: UploadDriverDocumentDto,
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFiles()
+    files: {
+      licenseFile?: Express.Multer.File[];
+      insuranceFile?: Express.Multer.File[];
+      rcFile?: Express.Multer.File[];
+    },
   ) {
-    return this.authService.uploadDriverDocument(
-      req.user.sub,
-      file,
-      dto.documentType,
-    );
+    return this.authService.uploadDriverDocument(req.user.sub, dto, files);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -5,6 +5,8 @@ import {
   IsPhoneNumber,
   IsString,
   ValidateIf,
+  IsDateString,
+  IsNotEmpty,
 } from 'class-validator';
 
 export class SendOtpDto {
@@ -26,7 +28,28 @@ export class VerifyOtpDto {
 
 export class UploadDriverDocumentDto {
   @IsString()
-  documentType: 'license' | 'insurance' | 'registration' | 'adhar';
+  @IsNotEmpty()
+  licenseNumber: string;
+
+  @IsDateString()
+  @IsNotEmpty()
+  licenseExpiryDate: string;
+
+  @IsString()
+  @IsNotEmpty()
+  insuranceNumber: string;
+
+  @IsDateString()
+  @IsNotEmpty()
+  insuranceExpiryDate: string;
+
+  @IsString()
+  @IsNotEmpty()
+  rcNumber: string;
+
+  @IsDateString()
+  @IsNotEmpty()
+  rcExpiryDate: string;
 }
 
 export class SignUpDto {
@@ -48,6 +71,11 @@ export class SignUpDto {
   @IsBoolean()
   @IsOptional()
   isDriver?: boolean;
+
+  @ValidateIf((o) => o.isDriver === true)
+  @IsString()
+  @IsNotEmpty({ message: 'Address is required for drivers' })
+  address?: string;
 }
 
 export class UpdateProfileDto {
