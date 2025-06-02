@@ -1,4 +1,12 @@
-import { IsEnum, IsString, IsInt, Min, Max, IsNotEmpty } from 'class-validator';
+import {
+  IsEnum,
+  IsString,
+  IsInt,
+  Min,
+  Max,
+  IsNotEmpty,
+  IsOptional,
+} from 'class-validator';
 
 export enum VehicleType {
   BIKE_LITE = 'bike_lite',

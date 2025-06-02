@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnauthorizedException,
   Response,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from './supabase/supabase.service';
@@ -11,6 +12,7 @@ import { StorageService } from './storage/storage.service';
 import { TokenService } from './token/token.service';
 import { Response as ExpressResponse } from 'express';
 import { SignUpDto } from './dto/auth.dto';
+import { UploadDriverDocumentDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
@@ -39,17 +41,16 @@ export class AuthService {
   async verifyOtp(
     dto: { phone: string; otp: string; isDriver?: boolean },
     res: ExpressResponse,
-  ): Promise<{ access_token: string }> {
+  ): Promise<{ access_token: string; isNewUser: boolean }> {
     // Verify OTP
     const result = await this.phoneService.verifyOtp(dto.phone, dto.otp);
     if (!result.success) {
-      console.log(2);
-
       throw new UnauthorizedException('Invalid OTP');
     }
 
     // Get or create user
     let user;
+    let isNewUser = false;
     const { data: existingUser, error: findError } = await this.supabaseService
       .getClient()
       .from('users')
@@ -58,6 +59,7 @@ export class AuthService {
       .single();
 
     if (findError || !existingUser) {
+      isNewUser = true;
       // Create new user
       const { data: newUser, error: createError } = await this.supabaseService
         .getClient()
@@ -126,12 +128,11 @@ export class AuthService {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/auth',
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
-    // Return only access token in response
-    return { access_token: accessToken };
+    // Return access token and isNewUser flag in response
+    return { access_token: accessToken, isNewUser };
   }
 
   async refreshToken(
@@ -156,8 +157,7 @@ export class AuthService {
         tokenData.is_revoked ||
         new Date(tokenData.expires_at) < new Date()
       ) {
-        console.log(3);
-        throw new UnauthorizedException('Invalid refresh token');
+        throw new ForbiddenException('Invalid refresh token');
       }
 
       // Get user data
@@ -219,7 +219,6 @@ export class AuthService {
         httpOnly: true,
         secure: true,
         sameSite: 'strict',
-        path: '/auth',
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
@@ -228,11 +227,11 @@ export class AuthService {
     } catch (error) {
       if (
         error instanceof UnauthorizedException ||
-        error instanceof NotFoundException
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }
-      console.log(4);
       throw new UnauthorizedException('Invalid refresh token');
     }
   }
@@ -255,7 +254,7 @@ export class AuthService {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/auth',
+      path: '/',
     });
   }
 
@@ -273,12 +272,11 @@ export class AuthService {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/auth',
+      path: '/',
     });
   }
 
   async getProfile(userId: string) {
-    console.log(`Attempting to fetch profile for user ID: ${userId}`);
     const { data: user, error } = await this.supabaseService
       .getClient()
       .from('users')
@@ -293,7 +291,6 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
-    console.log(`User profile fetched successfully for user ID: ${userId}`);
     return {
       userId: user.user_id,
       name: user.name,
@@ -306,7 +303,6 @@ export class AuthService {
   }
 
   async getDriverProfile(userId: string) {
-    console.log(`Attempting to fetch driver profile for user ID: ${userId}`);
     const { data: driver, error } = await this.supabaseService
       .getClient()
       .from('drivers')
@@ -327,11 +323,9 @@ export class AuthService {
         insurance_document_number,
         insurance_file_path,
         insurance_expiry_date,
-        registration_document_number,
-        registration_file_path,
-        registration_expiry_date,
-        adhar_card_number,
-        adhar_card_file_path,
+        rc_number,
+        rc_file_path,
+        rc_expiry_date,
         documents_verification_status,
         documents_verified_by,
         documents_verification_date,
@@ -356,7 +350,6 @@ export class AuthService {
       throw new NotFoundException('Driver profile not found');
     }
 
-    console.log(`Driver profile fetched successfully for user ID: ${userId}`);
     return {
       ...driver,
       user: driver.users,
@@ -420,8 +413,8 @@ export class AuthService {
     try {
       const publicUrl = await this.storageService.uploadFile(
         file,
-        userId,
-        'profile_picture',
+        'profile_pictures',
+        `${userId}/${file.originalname}`,
       );
 
       const { error: updateError } = await this.supabaseService
@@ -444,8 +437,12 @@ export class AuthService {
 
   async uploadDriverDocument(
     userId: string,
-    file: Express.Multer.File,
-    documentType: 'license' | 'insurance' | 'registration' | 'adhar',
+    dto: UploadDriverDocumentDto,
+    files: {
+      licenseFile?: Express.Multer.File[];
+      insuranceFile?: Express.Multer.File[];
+      rcFile?: Express.Multer.File[];
+    },
   ) {
     try {
       // First check if user is a driver
@@ -460,28 +457,50 @@ export class AuthService {
         throw new NotFoundException('Driver profile not found');
       }
 
-      // Upload file
-      const publicUrl = await this.storageService.uploadFile(
-        file,
-        userId,
-        `driver_documents/${documentType}`,
-      );
+      // Upload files and get URLs
+      const licenseFileUrl = files.licenseFile?.[0]
+        ? await this.storageService.uploadFile(
+            files.licenseFile[0],
+            'driver_documents',
+            `${userId}/license/${files.licenseFile[0].originalname}`,
+          )
+        : undefined;
+
+      const insuranceFileUrl = files.insuranceFile?.[0]
+        ? await this.storageService.uploadFile(
+            files.insuranceFile[0],
+            'driver_documents',
+            `${userId}/insurance/${files.insuranceFile[0].originalname}`,
+          )
+        : undefined;
+
+      const rcFileUrl = files.rcFile?.[0]
+        ? await this.storageService.uploadFile(
+            files.rcFile[0],
+            'driver_documents',
+            `${userId}/rc/${files.rcFile[0].originalname}`,
+          )
+        : undefined;
 
       // Update driver record with document details
-      const updateData: any = {};
-      switch (documentType) {
-        case 'license':
-          updateData.license_file_path = publicUrl;
-          break;
-        case 'insurance':
-          updateData.insurance_file_path = publicUrl;
-          break;
-        case 'registration':
-          updateData.registration_file_path = publicUrl;
-          break;
-        case 'adhar':
-          updateData.adhar_card_file_path = publicUrl;
-          break;
+      const updateData: any = {
+        license_document_number: dto.licenseNumber,
+        license_expiry_date: dto.licenseExpiryDate,
+        insurance_document_number: dto.insuranceNumber,
+        insurance_expiry_date: dto.insuranceExpiryDate,
+        rc_number: dto.rcNumber,
+        rc_expiry_date: dto.rcExpiryDate,
+        documents_verification_status: 'pending',
+      };
+
+      if (licenseFileUrl) {
+        updateData.license_file_path = licenseFileUrl;
+      }
+      if (insuranceFileUrl) {
+        updateData.insurance_file_path = insuranceFileUrl;
+      }
+      if (rcFileUrl) {
+        updateData.rc_file_path = rcFileUrl;
       }
 
       const { error: updateError } = await this.supabaseService
@@ -492,13 +511,18 @@ export class AuthService {
 
       if (updateError) {
         throw new Error(
-          `Failed to update document URL: ${updateError.message}`,
+          `Failed to update document details: ${updateError.message}`,
         );
       }
 
-      return { url: publicUrl };
+      return {
+        message: 'Documents uploaded successfully',
+        licenseUrl: licenseFileUrl,
+        insuranceUrl: insuranceFileUrl,
+        rcUrl: rcFileUrl,
+      };
     } catch (error) {
-      throw new Error(`Failed to upload document: ${error.message}`);
+      throw new Error(`Failed to upload documents: ${error.message}`);
     }
   }
 
@@ -539,18 +563,35 @@ export class AuthService {
         throw new Error(`Failed to update user: ${updateError.message}`);
       }
 
-      // If user wants to be a driver, check if driver record exists
+      // If user wants to be a driver, check if driver record exists and update address
       if (dto.isDriver) {
-        const { data: existingDriver } = await this.supabaseService
-          .getClient()
-          .from('drivers')
-          .select('driver_id')
-          .eq('user_id', existingUser.user_id)
-          .single();
+        const { data: existingDriver, error: driverError } =
+          await this.supabaseService
+            .getClient()
+            .from('drivers')
+            .select('driver_id')
+            .eq('user_id', existingUser.user_id)
+            .single();
 
         if (!existingDriver) {
           throw new NotFoundException(
             'Driver profile not found. Please complete driver registration first.',
+          );
+        }
+
+        // Update driver's address
+        const { error: addressError } = await this.supabaseService
+          .getClient()
+          .from('drivers')
+          .update({
+            address: dto.address,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('user_id', existingUser.user_id);
+
+        if (addressError) {
+          throw new Error(
+            `Failed to update driver address: ${addressError.message}`,
           );
         }
       }

@@ -54,14 +54,15 @@ POST /auth/verify-otp
 
 ```json
 {
-  "access_token": "eyJhbGciOiJ..." // JWT access token
+  "access_token": "eyJhbGciOiJ...", // JWT access token
+  "isNewUser": true // Boolean indicating if this is a new user
 }
 ```
 
 **Cookies:**
 
 ```
-Set-Cookie: refresh_token=eyJhbGciOiJ...; HttpOnly; Secure; SameSite=Strict; Path=/auth; Max-Age=604800
+Set-Cookie: refresh_token=eyJhbGciOiJ...; HttpOnly; Secure; SameSite=Strict; Max-Age=604800
 ```
 
 **Error Responses:**
@@ -96,7 +97,7 @@ Cookie: refresh_token=eyJhbGciOiJ...
 **Cookies:**
 
 ```
-Set-Cookie: refresh_token=eyJhbGciOiJ...; HttpOnly; Secure; SameSite=Strict; Path=/auth; Max-Age=604800
+Set-Cookie: refresh_token=eyJhbGciOiJ...; HttpOnly; Secure; SameSite=Strict; Max-Age=604800
 ```
 
 **Error Responses:**
@@ -292,41 +293,39 @@ Authorization: Bearer <access_token>
 
 ```json
 {
-  "driverId": "uuid",
-  "userId": "uuid",
+  "driver_id": "uuid",
   "address": "123 Main St",
-  "licenseNumber": "DL123456",
-  "verificationStatus": "pending",
-  "currentLocation": {
+  "user_id": "uuid",
+  "license_number": "DL123456",
+  "verification_status": "pending",
+  "current_location": {
     "latitude": 12.34,
     "longitude": 56.78
   },
-  "isAvailable": false,
-  "totalRides": 0,
-  "averageRating": 0,
-  "licenseDocumentNumber": "DL123456",
-  "licenseFilePath": "https://...",
-  "licenseExpiryDate": "2025-01-01",
-  "insuranceDocumentNumber": "INS123456",
-  "insuranceFilePath": "https://...",
-  "insuranceExpiryDate": "2025-01-01",
-  "registrationDocumentNumber": "REG123456",
-  "registrationFilePath": "https://...",
-  "registrationExpiryDate": "2025-01-01",
-  "adharCardNumber": "123456789012",
-  "adharCardFilePath": "https://...",
-  "documentsVerificationStatus": "pending",
-  "documentsVerifiedBy": null,
-  "documentsVerificationDate": null,
-  "documentsRejectionReason": null,
-  "createdAt": "2024-01-01T00:00:00Z",
-  "updatedAt": "2024-01-01T00:00:00Z",
+  "is_available": false,
+  "total_rides": 0,
+  "average_rating": 0,
+  "license_document_number": "DL123456",
+  "license_file_path": "https://...",
+  "license_expiry_date": "2025-01-01",
+  "insurance_document_number": "INS123456",
+  "insurance_file_path": "https://...",
+  "insurance_expiry_date": "2025-01-01",
+  "rc_number": "REG123456",
+  "rc_file_path": "https://...",
+  "rc_expiry_date": "2025-01-01",
+  "documents_verification_status": "pending",
+  "documents_verified_by": null,
+  "documents_verification_date": null,
+  "documents_rejection_reason": null,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z",
   "user": {
-    "userId": "uuid",
+    "user_id": "uuid",
     "name": "John Doe",
     "phone": "+1234567890",
     "email": "john@example.com",
-    "profilePicture": "https://...",
+    "profile_picture": "https://...",
     "status": "active"
   }
 }
@@ -338,7 +337,7 @@ Authorization: Bearer <access_token>
 - `404 Not Found`: Driver profile not found
 - `500 Internal Server Error`: Server error
 
-#### Upload Driver Document
+#### Upload Driver Documents
 
 ```http
 POST /auth/driver/documents
@@ -354,15 +353,25 @@ Content-Type: multipart/form-data
 **Request Body:**
 
 ```
-file: <document_file>  // Max size: 5MB, Allowed types: pdf, jpg, jpeg, png
-documentType: "license" | "insurance" | "registration" | "adhar"
+licenseFile: <file> // License file (optional if already uploaded)
+insuranceFile: <file> // Insurance file (optional if already uploaded)
+rcFile: <file> // RC file (optional if already uploaded)
+licenseNumber: "DL123456" // License number
+licenseExpiryDate: "2025-01-01" // License expiry date
+insuranceNumber: "INS123456" // Insurance number
+insuranceExpiryDate: "2025-01-01" // Insurance expiry date
+rcNumber: "RC123456" // RC number
+rcExpiryDate: "2025-01-01" // RC expiry date
 ```
 
 **Response:**
 
 ```json
 {
-  "url": "https://..." // URL of uploaded document
+  "message": "Documents uploaded successfully",
+  "licenseUrl": "https://...",
+  "insuranceUrl": "https://...",
+  "rcUrl": "https://..."
 }
 ```
 
@@ -390,7 +399,8 @@ POST /auth/signup
   "name": "John Doe", // Optional
   "email": "john@example.com", // Optional
   "profilePicture": "https://...", // Optional
-  "isDriver": false // Optional, must be true only if user is already registered as a driver
+  "isDriver": false, // Optional, must be true only if user is already registered as a driver
+  "address": "123 Main St" // Optional, required if isDriver is true
 }
 ```
 
@@ -408,196 +418,7 @@ POST /auth/signup
 - `404 Not Found`: User not found (phone number not verified) or Driver profile not found (if isDriver is true)
 - `500 Internal Server Error`: Server error
 
-**Notes:**
-
-- This endpoint only updates existing users who have already verified their phone number
-- If the phone number is not found, the user must first verify their phone number using the OTP system
-- If `isDriver` is true, the user must already have a driver profile
-- New user registration is handled through the OTP verification process
-
-## Authentication Flow
-
-### User Authentication
-
-1. User requests OTP via `/auth/send-otp`
-2. User verifies OTP via `/auth/verify-otp`
-3. Server returns access token and sets refresh token cookie
-4. Client stores access token in memory
-5. Client includes access token in Authorization header for subsequent requests
-6. When access token expires, client uses refresh token to get new access token
-
-### Driver Authentication
-
-1. Same as user authentication
-2. Additional step: Set `isDriver: true` in verify OTP request
-3. Server creates driver profile
-4. Driver must upload required documents
-5. Documents are verified by admin
-
-## Security
-
-### Token Security
-
-- Access tokens are short-lived (15 minutes)
-- Refresh tokens are long-lived (7 days)
-- Refresh tokens are stored in HTTP-only cookies
-- Access tokens are stored in memory only
-- Tokens can be revoked
-- All tokens are JWTs with proper signatures
-
-### Rate Limiting
-
-- OTP requests are rate-limited
-- Token refresh is rate-limited
-- Failed attempts are tracked
-
-### File Upload Security
-
-- File size limits (5MB)
-- Allowed file types only
-- Files are stored securely
-- URLs are signed and temporary
-
-## Error Codes
-
-### Common Error Codes
-
-- `400 Bad Request`: Invalid input data
-- `401 Unauthorized`: Invalid or expired token
-- `403 Forbidden`: Insufficient permissions
-- `404 Not Found`: Resource not found
-- `413 Payload Too Large`: File too large
-- `429 Too Many Requests`: Rate limit exceeded
-- `500 Internal Server Error`: Server error
-
-### Error Response Format
-
-```json
-{
-  "statusCode": 400,
-  "message": "Error message",
-  "error": "Bad Request"
-}
-```
-
-## Environment Variables
-
-Required environment variables:
-
-```env
-JWT_SECRET=your_secure_secret
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_SECRET=your_secure_refresh_secret
-JWT_REFRESH_EXPIRES_IN=7d
-```
-
-## Database Schema
-
-### Users Table
-
-```sql
-CREATE TABLE users (
-    user_id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    name VARCHAR(255),           -- Nullable
-    email VARCHAR(255) UNIQUE,   -- Nullable
-    phone VARCHAR(20) UNIQUE NOT NULL,
-    profile_picture TEXT,        -- Nullable
-    status VARCHAR(20) CHECK (status IN ('active', 'inactive', 'suspended')) DEFAULT 'active',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-```
-
-### Drivers Table
-
-```sql
-CREATE TABLE drivers (
-    driver_id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(user_id),
-    license_number VARCHAR(50),
-    residential_address TEXT,
-    verification_status VARCHAR(20) DEFAULT 'pending',
-    current_location POINT,
-    is_available BOOLEAN DEFAULT false,
-    total_rides INTEGER DEFAULT 0,
-    average_rating DECIMAL(3,2) DEFAULT 0,
-    license_document_number VARCHAR(50),
-    license_file_path VARCHAR(255),
-    license_expiry_date DATE,
-    insurance_document_number VARCHAR(50),
-    insurance_file_path VARCHAR(255),
-    insurance_expiry_date DATE,
-    registration_document_number VARCHAR(50),
-    registration_file_path VARCHAR(255),
-    registration_expiry_date DATE,
-    adhar_card_number VARCHAR(12),
-    adhar_card_file_path VARCHAR(255),
-    documents_verification_status VARCHAR(20) DEFAULT 'pending',
-    documents_verified_by UUID,
-    documents_verification_date TIMESTAMP,
-    documents_rejection_reason TEXT,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### Vehicle Types Table
-
-````sql
-CREATE TABLE vehicle_types (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(50) UNIQUE NOT NULL,
-    description TEXT,
-    base_fare DECIMAL(10,2) NOT NULL,
-    per_km_rate DECIMAL(10,2) NOT NULL,
-    per_minute_rate DECIMAL(10,2) NOT NULL,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-
--- Insert default vehicle types
-INSERT INTO vehicle_types (name, description, base_fare, per_km_rate, per_minute_rate) VALUES
-    ('bike_lite', 'Light motorcycle for short trips', 20.00, 5.00, 0.50),
-    ('bike', 'Standard motorcycle', 25.00, 6.00, 0.60),
-    ('auto', 'Three-wheeler auto rickshaw', 30.00, 8.00, 0.70),
-    ('cab_economy', 'Economy sedan', 40.00, 12.00, 1.00),
-    ('cab_premium', 'Premium sedan', 50.00, 15.00, 1.20),
-    ('cab_xl', 'Large vehicle for 6+ passengers', 60.00, 18.00, 1.50);
-
-### Vehicles Table
-```sql
-CREATE TABLE vehicles (
-    id UUID PRIMARY KEY,
-    driver_id UUID REFERENCES drivers(driver_id),
-    vehicle_type_id INTEGER REFERENCES vehicle_types(id),
-    registration_number VARCHAR(20) UNIQUE NOT NULL,
-    model VARCHAR(100) NOT NULL,
-    make VARCHAR(100) NOT NULL,
-    year INTEGER NOT NULL,
-    color VARCHAR(50) NOT NULL,
-    is_active BOOLEAN DEFAULT true,
-    verification_status VARCHAR(20) DEFAULT 'pending',
-    verification_notes TEXT,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-````
-
-### Refresh Tokens Table
-
-```sql
-CREATE TABLE refresh_tokens (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(user_id),
-    token VARCHAR(255) UNIQUE,
-    expires_at TIMESTAMP,
-    is_revoked BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### Vehicle Management
+## Vehicle Management
 
 #### Create Vehicle
 
@@ -615,11 +436,11 @@ Authorization: Bearer <access_token>
 
 ```json
 {
-  "vehicleType": "cab_economy", // One of: bike_lite, bike, auto, cab_economy, cab_premium, cab_xl
-  "registrationNumber": "KA01AB1234",
-  "model": "Swift Dzire",
-  "make": "Maruti Suzuki",
-  "year": 2023
+  "vehicleType": "cab_economy", // Vehicle type
+  "registrationNumber": "KA01AB1234", // License plate number
+  "model": "Swift Dzire", // Vehicle model
+  "make": "Maruti Suzuki", // Vehicle make/manufacturer
+  "year": 2023 // Vehicle year
 }
 ```
 
@@ -634,8 +455,6 @@ Authorization: Bearer <access_token>
   "model": "Swift Dzire",
   "make": "Maruti Suzuki",
   "year": 2023,
-  "isActive": true,
-  "verificationStatus": "pending",
   "createdAt": "2024-01-01T00:00:00Z"
 }
 ```
@@ -644,9 +463,9 @@ Authorization: Bearer <access_token>
 
 - `400 Bad Request`: Invalid input data
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Not a driver
-- `404 Not Found`: Driver not found or Invalid vehicle type
-- `409 Conflict`: Registration number already exists
+- `403 Forbidden`: Only drivers can add vehicles
+- `404 Not Found`: Driver not found
+- `409 Conflict`: License plate number already exists
 - `500 Internal Server Error`: Server error
 
 #### Get Vehicles
@@ -674,8 +493,6 @@ Authorization: Bearer <access_token>
       "model": "Swift Dzire",
       "make": "Maruti Suzuki",
       "year": 2023,
-      "isActive": true,
-      "verificationStatus": "pending",
       "createdAt": "2024-01-01T00:00:00Z"
     }
   ]
@@ -685,7 +502,8 @@ Authorization: Bearer <access_token>
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Not a driver
+- `403 Forbidden`: Only drivers can view vehicles
+- `404 Not Found`: Driver not found
 - `500 Internal Server Error`: Server error
 
 #### Update Vehicle
@@ -722,8 +540,7 @@ Authorization: Bearer <access_token>
   "model": "Creta",
   "make": "Hyundai",
   "year": 2024,
-  "isActive": true,
-  "verificationStatus": "pending",
+  "createdAt": "2024-01-01T00:00:00Z",
   "updatedAt": "2024-01-01T00:00:00Z"
 }
 ```
@@ -732,8 +549,8 @@ Authorization: Bearer <access_token>
 
 - `400 Bad Request`: Invalid input data
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Not a driver or not authorized to update this vehicle
-- `404 Not Found`: Vehicle not found or Invalid vehicle type
+- `403 Forbidden`: Only drivers can update vehicles or Not authorized to update this vehicle
+- `404 Not Found`: Vehicle not found
 - `500 Internal Server Error`: Server error
 
 #### Delete Vehicle
@@ -759,8 +576,160 @@ Authorization: Bearer <access_token>
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Not a driver or not authorized to delete this vehicle
+- `403 Forbidden`: Only drivers can delete vehicles or Not authorized to delete this vehicle
 - `404 Not Found`: Vehicle not found
+- `500 Internal Server Error`: Server error
+
+## Ride Management
+
+### Book Ride
+
+```http
+POST /rides/book
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "pickup_location": {
+    "lat": 12.9716,
+    "lng": 77.5946
+  },
+  "dropoff_location": {
+    "lat": 13.0827,
+    "lng": 77.5877
+  },
+  "vehicle_type": "cab_economy",
+  "promo_code": "WELCOME50" // Optional
+}
+```
+
+**Response:**
+
+```json
+{
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "(12.9716,77.5946)",
+  "dropoff_location": "(13.0827,77.5877)",
+  "request_time": "2024-01-01T00:00:00Z",
+  "status": "requested",
+  "distance": 15.3,
+  "base_fare": 50.0,
+  "distance_fare": 200.5,
+  "total_fare": 250.5,
+  "promo_code_id": "uuid"
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid input data, vehicle type, or no available drivers
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
+
+### Get Ride Details
+
+```http
+GET /rides/:ride_id
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "(12.9716,77.5946)",
+  "dropoff_location": "(13.0827,77.5877)",
+  "request_time": "2024-01-01T00:00:00Z",
+  "pickup_time": "2024-01-01T00:05:00Z",
+  "dropoff_time": "2024-01-01T00:45:00Z",
+  "status": "completed",
+  "distance": 15.3,
+  "base_fare": 50.0,
+  "distance_fare": 200.5,
+  "total_fare": 250.5,
+  "promo_code_id": "uuid",
+  "users": {
+    "name": "John Doe",
+    "phone": "+1234567890"
+  },
+  "drivers": {
+    "user_id": "uuid",
+    "users": {
+      "name": "Driver Name",
+      "phone": "+1987654321"
+    },
+    "current_location": "(12.9716,77.5946)"
+  },
+  "vehicles": {
+    "make": "Maruti Suzuki",
+    "model": "Swift Dzire",
+    "license_plate": "KA01AB1234",
+    "vehicle_type": "cab_economy"
+  }
+}
+```
+
+**Error Responses:**
+
+- `401 Unauthorized`: Invalid token
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Cancel Ride
+
+```http
+PUT /rides/:ride_id/cancel
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "reason": "Changed my mind"
+}
+```
+
+**Response:**
+
+```json
+{
+  "ride_id": "uuid",
+  "status": "cancelled",
+  "cancellation_reason": "Changed my mind",
+  "updated_at": "2024-01-01T00:00:00Z"
+}
+```
+
+**Error Responses:**
+
+- `401 Unauthorized`: Invalid token
+- `404 Not Found`: Ride not found
 - `500 Internal Server Error`: Server error
 
 ## Authentication System
@@ -802,3 +771,216 @@ Content-Type: application/json
 - If the phone number is not found, the user must first verify their phone number using the OTP system
 - If `isDriver` is true, the user must already have a driver profile
 - New user registration is handled through the OTP verification process
+
+## Maps API
+
+All maps endpoints require authentication.
+
+### Get Place Suggestions
+
+```http
+GET /maps/places/autocomplete
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+input: string           // Search text
+sessionToken?: string   // Optional session token for billing optimization
+```
+
+**Response:**
+
+```json
+[
+  {
+    "description": "Koramangala, Bengaluru, Karnataka, India",
+    "place_id": "ChIJLfyY2E4UrjsRVq4AjI7zgRY",
+    "structured_formatting": {
+      "main_text": "Koramangala",
+      "secondary_text": "Bengaluru, Karnataka, India"
+    }
+  }
+]
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid input
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
+
+### Get Coordinates from Address
+
+```http
+GET /maps/geocode
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+address: string        // Address to geocode
+```
+
+**Response:**
+
+```json
+{
+  "latitude": 12.9279,
+  "longitude": 77.6271
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid address
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
+
+### Get Place Details
+
+```http
+GET /maps/place/details
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+placeId: string       // Google Place ID
+```
+
+**Response:**
+
+```json
+{
+  "address": "Koramangala, Bengaluru, Karnataka 560034, India",
+  "coordinates": {
+    "latitude": 12.9279,
+    "longitude": 77.6271
+  }
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid place ID
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
+
+### Get Route Details
+
+```http
+GET /maps/directions
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+origin[latitude]: number     // Origin latitude
+origin[longitude]: number    // Origin longitude
+destination[latitude]: number    // Destination latitude
+destination[longitude]: number   // Destination longitude
+```
+
+**Response:**
+
+```json
+{
+  "distance": {
+    "text": "8.2 km",
+    "value": 8200
+  },
+  "duration": {
+    "text": "25 mins",
+    "value": 1500
+  },
+  "polyline": "encoded_polyline_string",
+  "coordinates": [
+    {
+      "latitude": 12.9279,
+      "longitude": 77.6271
+    }
+    // ... more coordinates for the route
+  ],
+  "fares": {
+    "bike_lite": {
+      "estimated_fare": 120.5,
+      "fare_breakdown": {
+        "base_fare": 30.0,
+        "distance_fare": 90.5,
+        "minimum_fare": 50.0
+      }
+    },
+    "bike": {
+      "estimated_fare": 150.5,
+      "fare_breakdown": {
+        "base_fare": 40.0,
+        "distance_fare": 110.5,
+        "minimum_fare": 60.0
+      }
+    },
+    "auto": {
+      "estimated_fare": 180.5,
+      "fare_breakdown": {
+        "base_fare": 50.0,
+        "distance_fare": 130.5,
+        "minimum_fare": 70.0
+      }
+    },
+    "cab_economy": {
+      "estimated_fare": 250.5,
+      "fare_breakdown": {
+        "base_fare": 60.0,
+        "distance_fare": 190.5,
+        "minimum_fare": 100.0
+      }
+    },
+    "cab_premium": {
+      "estimated_fare": 350.5,
+      "fare_breakdown": {
+        "base_fare": 80.0,
+        "distance_fare": 270.5,
+        "minimum_fare": 150.0
+      }
+    },
+    "cab_xl": {
+      "estimated_fare": 450.5,
+      "fare_breakdown": {
+        "base_fare": 100.0,
+        "distance_fare": 350.5,
+        "minimum_fare": 200.0
+      }
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid coordinates or Failed to get route details
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
