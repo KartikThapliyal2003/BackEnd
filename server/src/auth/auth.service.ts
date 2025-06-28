@@ -54,7 +54,7 @@ export class AuthService {
     const { data: existingUser, error: findError } = await this.supabaseService
       .getClient()
       .from('users')
-      .select('user_id, phone, status, email')
+      .select('user_id, phone, status, email, name, profile_picture')
       .eq('phone', dto.phone)
       .single();
 
@@ -67,8 +67,10 @@ export class AuthService {
         .insert({
           phone: dto.phone,
           status: 'active',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         })
-        .select('user_id, phone, status, email')
+        .select('user_id, phone, status, email, name, profile_picture')
         .single();
 
       if (createError) {
@@ -303,14 +305,15 @@ export class AuthService {
   }
 
   async getDriverProfile(userId: string) {
+    console.log('userId', userId);
     const { data: driver, error } = await this.supabaseService
       .getClient()
       .from('drivers')
       .select(
         `
         driver_id,
-        address,
         user_id,
+        address,
         license_number,
         verification_status,
         current_location,
@@ -338,7 +341,9 @@ export class AuthService {
           phone,
           email,
           profile_picture,
-          status
+          status,
+          created_at,
+          updated_at
         )
       `,
       )
@@ -491,6 +496,7 @@ export class AuthService {
         rc_number: dto.rcNumber,
         rc_expiry_date: dto.rcExpiryDate,
         documents_verification_status: 'pending',
+        updated_at: new Date().toISOString(),
       };
 
       if (licenseFileUrl) {
@@ -556,6 +562,7 @@ export class AuthService {
           email: dto.email,
           profile_picture: dto.profilePicture,
           updated_at: new Date().toISOString(),
+          status: 'active', // Explicitly set status as per schema
         })
         .eq('user_id', existingUser.user_id);
 

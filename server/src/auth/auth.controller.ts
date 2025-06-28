@@ -131,7 +131,7 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get('driver-profile')
-  async getDxriverProfile(@Req() req: RequestWithUser) {
+  async getDriverProfile(@Req() req: RequestWithUser) {
     return this.authService.getDriverProfile(req.user.sub);
   }
 
