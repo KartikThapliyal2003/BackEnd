@@ -1,5 +1,6 @@
 import { IsNumber, IsOptional, IsString, IsUUID } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { AcceptRideDto } from './accept-ride.dto';
 
 export class CreateRideDto {
   pickup_location: {
@@ -14,6 +15,12 @@ export class CreateRideDto {
   dropoff_address: string;
   vehicle_type: string;
   promo_code?: string;
+}
+
+export class CompleteRideDto {
+  @IsString()
+  @IsOptional()
+  early_end_otp?: string;
 }
 
 export class RideResponseDto {
@@ -37,11 +44,24 @@ export class RideResponseDto {
   promo_code_id?: string;
   created_at: Date;
   updated_at: Date;
+  user?: {
+    name: string;
+    phone: string;
+    email?: string;
+    profilePicture?: string;
+    status?: string;
+  };
 }
 
 export class CancelRideDto {
   @IsString()
   reason: string;
+}
+
+export class DriverRideQueryDto {
+  @IsString()
+  @IsOptional()
+  status?: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
 }
 
 export class RideQueryDto {
@@ -53,3 +73,6 @@ export class RideQueryDto {
   @IsOptional()
   status?: 'requested' | 'accepted' | 'in_progress' | 'completed' | 'cancelled';
 }
+
+export { AcceptRideDto } from './accept-ride.dto';
+export { StartRideDto } from './start-ride.dto';

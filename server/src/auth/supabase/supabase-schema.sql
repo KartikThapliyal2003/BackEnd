@@ -38,6 +38,7 @@ CREATE TABLE drivers (
     license_number VARCHAR(50) UNIQUE,
     verification_status VARCHAR(20) CHECK (verification_status IN ('pending', 'verified', 'rejected')) DEFAULT 'pending',
     current_location POINT,
+    is_online BOOLEAN DEFAULT false,
     is_available BOOLEAN DEFAULT false,
     total_rides INTEGER DEFAULT 0,
     average_rating DECIMAL(3,2) DEFAULT 0.00,
@@ -131,8 +132,13 @@ CREATE TABLE rides (
     pickup_address TEXT NOT NULL,
     dropoff_address TEXT NOT NULL,
     promo_code_id UUID REFERENCES promotional_offers(promo_id) ON DELETE SET NULL,
+    ride_otp VARCHAR(6),
+    ride_otp_expires_at TIMESTAMP WITH TIME ZONE,
+    early_end_otp VARCHAR(6),
+    early_end_otp_expires_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    
 );
 
 CREATE TABLE payments (

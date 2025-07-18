@@ -143,8 +143,6 @@ export class MapsService {
     origin: CoordinatesDto,
     destination: CoordinatesDto,
   ): Promise<RouteDetailsDto> {
-    console.log('Origin:', origin);
-    console.log('destination:', destination);
     try {
       // Get route details from Google Maps
       const response = await axios.get(
@@ -157,7 +155,6 @@ export class MapsService {
           },
         },
       );
-      console.log('response: ', response.data);
 
       if (response.data.status !== 'OK') {
         throw new BadRequestException(

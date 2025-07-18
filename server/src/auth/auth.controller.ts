@@ -25,14 +25,22 @@ import {
   UpdateProfileDto,
   UploadDriverDocumentDto,
   SignUpDto,
+  SetOnlineStatusDto,
+  SetAvailabilityStatusDto,
+  DriverStatusResponseDto,
+  OnlineDriverResponseDto,
 } from './dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RequestWithUser } from './types';
 import { AuthService } from './auth.service';
+import { DriverStatusService } from './driver-status.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly driverStatusService: DriverStatusService,
+  ) {}
 
   @Post('send-otp')
   async sendOtp(@Body() dto: SendOtpDto) {
@@ -52,6 +60,7 @@ export class AuthController {
     @Req() req: RequestWithUser,
     @Res({ passthrough: true }) res: Response,
   ) {
+    console.log('cookies', req.cookies);
     const refreshToken = req.cookies.refresh_token;
     if (!refreshToken) {
       throw new ForbiddenException('No refresh token provided');
@@ -131,12 +140,42 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get('driver-profile')
-  async getDxriverProfile(@Req() req: RequestWithUser) {
+  async getDriverProfile(@Req() req: RequestWithUser) {
     return this.authService.getDriverProfile(req.user.sub);
   }
 
   @Post('signup')
   async signup(@Body() dto: SignUpDto) {
     return this.authService.signup(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('set-online-status')
+  async setOnlineStatus(
+    @Req() req: RequestWithUser,
+    @Body() dto: SetOnlineStatusDto,
+  ) {
+    return this.driverStatusService.setOnlineStatus(req.user.sub, dto.isOnline);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('set-availability-status')
+  async setAvailabilityStatus(
+    @Req() req: RequestWithUser,
+    @Body() dto: SetAvailabilityStatusDto,
+  ) {
+    return this.driverStatusService.setAvailabilityStatus(req.user.sub, dto.isAvailable);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('driver-status')
+  async getDriverStatus(@Req() req: RequestWithUser) {
+    return this.driverStatusService.getDriverStatus(req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('online-drivers')
+  async getOnlineDrivers() {
+    return this.driverStatusService.getOnlineAvailableDrivers();
   }
 }

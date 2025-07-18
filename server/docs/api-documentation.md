@@ -72,6 +72,155 @@ Set-Cookie: refresh_token=eyJhbGciOiJ...; HttpOnly; Secure; SameSite=Strict; Max
 - `429 Too Many Requests`: Rate limit exceeded
 - `500 Internal Server Error`: Server error
 
+### Driver Status Management
+
+#### Set Driver Online Status
+
+```http
+POST /auth/set-online-status
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "isOnline": true // true to go online, false to go offline
+}
+```
+
+**Response:**
+
+```
+204 No Content
+```
+
+**Error Responses:**
+- `400 Bad Request`: Driver account not verified, failed to update online status
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: Driver profile not found
+
+---
+
+#### Set Driver Availability Status
+
+```http
+POST /auth/set-availability-status
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "isAvailable": true // true to become available, false to become unavailable
+}
+```
+
+**Response:**
+
+```
+204 No Content
+```
+
+**Error Responses:**
+- `400 Bad Request`: Driver must be online to be available, driver account not verified, failed to update availability status
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: Driver profile not found
+
+---
+
+#### Get Driver Status
+
+```http
+GET /auth/driver-status
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "is_online": true,
+  "is_available": false,
+  "verification_status": "verified"
+}
+```
+
+**Error Responses:**
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: Driver profile not found
+
+---
+
+#### Get All Online and Available Drivers
+
+```http
+GET /auth/online-drivers
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+[
+  {
+    "driver_id": "uuid",
+    "user_id": "uuid",
+    "current_location": null,
+    "is_online": true,
+    "is_available": true,
+    "verification_status": "verified",
+    "total_rides": 42,
+    "average_rating": 4.9,
+    "user": {
+      "name": "John Doe",
+      "phone": "+1234567890"
+    },
+    "vehicles": [
+      {
+        "vehicle_id": "uuid",
+        "vehicle_type": "cab_economy",
+        "make": "Toyota",
+        "model": "Etios",
+        "license_plate": "KA01AB1234"
+      }
+    ]
+  }
+]
+```
+
+**Error Responses:**
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Failed to fetch online drivers
+
+---
+
+> **Note:**
+> - `is_online` means the driver is logged in and can receive ride requests.
+> - `is_available` means the driver is actively accepting rides (a subset of online drivers).
+> - A driver must be online to become available.
+
 ### Token Management
 
 #### Refresh Token
@@ -163,6 +312,41 @@ Authorization: Bearer <access_token>
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
+### User Registration
+
+#### Sign Up
+
+```http
+POST /auth/signup
+```
+
+**Request Body:**
+
+```json
+{
+  "phone": "+1234567890", // Phone number in E.164 format (required)
+  "name": "John Doe", // Optional
+  "email": "john@example.com", // Optional
+  "profilePicture": "https://...", // Optional
+  "isDriver": false, // Optional
+  "address": "123 Main St" // Required if isDriver is true
+}
+```
+
+**Response:**
+
+```json
+{
+  "message": "User profile updated successfully"
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid input or missing required fields
+- `404 Not Found`: User not found, please verify phone number first
+- `500 Internal Server Error`: Server error
+
 ### Profile Management
 
 #### Get Profile
@@ -215,8 +399,9 @@ Authorization: Bearer <access_token>
 {
   "name": "John Doe", // Optional
   "email": "john@example.com", // Optional
-  "address": "123 Main St", // Optional, required if isDriver is true
-  "isDriver": false // Optional, indicates if user is a driver
+  "isDriver": false, // Optional, indicates if user is a driver
+  "licenseNumber": "ABC123", // Optional, updates driver's license number if isDriver is true
+  "address": "123 Main St" // Optional, updates driver's address if isDriver is true
 }
 ```
 
@@ -254,28 +439,74 @@ Authorization: Bearer <access_token>
 Content-Type: multipart/form-data
 ```
 
-**Request Body:**
+**Form Data:**
 
 ```
-file: <image_file>  // Max size: 5MB, Allowed types: jpg, jpeg, png
+file: <image_file>
 ```
 
 **Response:**
 
 ```json
 {
-  "url": "https://..." // URL of uploaded image
+  "url": "https://..."
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid file type or size
+- `400 Bad Request`: Invalid file format or size
 - `401 Unauthorized`: Invalid token
-- `413 Payload Too Large`: File too large
-- `500 Internal Server Error`: Upload failed
+- `404 Not Found`: User not found
+- `500 Internal Server Error`: Server error
 
-### Driver Management
+### Driver Specific Routes
+
+#### Upload Driver Documents
+
+```http
+POST /auth/driver/documents
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Data:**
+
+```
+licenseFile: <file>
+insuranceFile: <file>
+rcFile: <file>
+licenseNumber: "ABC123"
+licenseExpiryDate: "2025-01-01"
+insuranceNumber: "INS123"
+insuranceExpiryDate: "2025-01-01"
+rcNumber: "RC123"
+rcExpiryDate: "2025-01-01"
+```
+
+**Response:**
+
+```json
+{
+  "message": "Documents uploaded successfully",
+  "licenseUrl": "https://...",
+  "insuranceUrl": "https://...",
+  "rcUrl": "https://..."
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid file format or missing required fields
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver
+- `404 Not Found`: User not found
+- `500 Internal Server Error`: Server error
 
 #### Get Driver Profile
 
@@ -296,27 +527,25 @@ Authorization: Bearer <access_token>
   "driver_id": "uuid",
   "address": "123 Main St",
   "user_id": "uuid",
-  "license_number": "DL123456",
-  "verification_status": "pending",
-  "current_location": {
-    "latitude": 12.34,
-    "longitude": 56.78
-  },
+  "license_number": "ABC123",
+  "verification_status": "verified",
+  "current_location": null,
+  "is_online": true,
   "is_available": false,
-  "total_rides": 0,
-  "average_rating": 0,
-  "license_document_number": "DL123456",
+  "total_rides": 42,
+  "average_rating": 4.9,
+  "license_document_number": "ABC123",
   "license_file_path": "https://...",
   "license_expiry_date": "2025-01-01",
-  "insurance_document_number": "INS123456",
+  "insurance_document_number": "INS123",
   "insurance_file_path": "https://...",
   "insurance_expiry_date": "2025-01-01",
-  "rc_number": "REG123456",
+  "rc_number": "RC123",
   "rc_file_path": "https://...",
   "rc_expiry_date": "2025-01-01",
-  "documents_verification_status": "pending",
-  "documents_verified_by": null,
-  "documents_verification_date": null,
+  "documents_verification_status": "verified",
+  "documents_verified_by": "admin",
+  "documents_verification_date": "2024-01-01T00:00:00Z",
   "documents_rejection_reason": null,
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-01T00:00:00Z",
@@ -334,93 +563,15 @@ Authorization: Bearer <access_token>
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
-- `404 Not Found`: Driver profile not found
-- `500 Internal Server Error`: Server error
-
-#### Upload Driver Documents
-
-```http
-POST /auth/driver/documents
-```
-
-**Headers Required:**
-
-```
-Authorization: Bearer <access_token>
-Content-Type: multipart/form-data
-```
-
-**Request Body:**
-
-```
-licenseFile: <file> // License file (optional if already uploaded)
-insuranceFile: <file> // Insurance file (optional if already uploaded)
-rcFile: <file> // RC file (optional if already uploaded)
-licenseNumber: "DL123456" // License number
-licenseExpiryDate: "2025-01-01" // License expiry date
-insuranceNumber: "INS123456" // Insurance number
-insuranceExpiryDate: "2025-01-01" // Insurance expiry date
-rcNumber: "RC123456" // RC number
-rcExpiryDate: "2025-01-01" // RC expiry date
-```
-
-**Response:**
-
-```json
-{
-  "message": "Documents uploaded successfully",
-  "licenseUrl": "https://...",
-  "insuranceUrl": "https://...",
-  "rcUrl": "https://..."
-}
-```
-
-**Error Responses:**
-
-- `400 Bad Request`: Invalid file type, size, or document type
-- `401 Unauthorized`: Invalid token
-- `404 Not Found`: Driver profile not found
-- `413 Payload Too Large`: File too large
-- `500 Internal Server Error`: Upload failed
-
-### User Registration
-
-#### Sign Up
-
-```http
-POST /auth/signup
-```
-
-**Request Body:**
-
-```json
-{
-  "phone": "+1234567890", // Required: Must be a verified phone number
-  "name": "John Doe", // Optional
-  "email": "john@example.com", // Optional
-  "profilePicture": "https://...", // Optional
-  "isDriver": false, // Optional, must be true only if user is already registered as a driver
-  "address": "123 Main St" // Optional, required if isDriver is true
-}
-```
-
-**Response:**
-
-```json
-{
-  "message": "User profile updated successfully"
-}
-```
-
-**Error Responses:**
-
-- `400 Bad Request`: Invalid input data
-- `404 Not Found`: User not found (phone number not verified) or Driver profile not found (if isDriver is true)
+- `403 Forbidden`: User is not a driver
+- `404 Not Found`: User not found
 - `500 Internal Server Error`: Server error
 
 ## Vehicle Management
 
-#### Create Vehicle
+All vehicle management routes are prefixed with `/drivers/vehicles`.
+
+### Create Vehicle
 
 ```http
 POST /drivers/vehicles
@@ -436,11 +587,11 @@ Authorization: Bearer <access_token>
 
 ```json
 {
-  "vehicleType": "cab_economy", // Vehicle type
-  "registrationNumber": "KA01AB1234", // License plate number
-  "model": "Swift Dzire", // Vehicle model
-  "make": "Maruti Suzuki", // Vehicle make/manufacturer
-  "year": 2023 // Vehicle year
+  "vehicleType": "cab_economy", // Enum: "bike_lite", "bike", "auto", "cab_economy", "cab_premium", "cab_xl"
+  "registrationNumber": "KA01AB1234",
+  "model": "Swift",
+  "make": "Maruti",
+  "year": 2020
 }
 ```
 
@@ -452,23 +603,23 @@ Authorization: Bearer <access_token>
   "driverId": "uuid",
   "vehicleType": "cab_economy",
   "registrationNumber": "KA01AB1234",
-  "model": "Swift Dzire",
-  "make": "Maruti Suzuki",
-  "year": 2023,
-  "createdAt": "2024-01-01T00:00:00Z"
+  "model": "Swift",
+  "make": "Maruti",
+  "year": 2020,
+  "status": "active",
+  "createdAt": "2024-01-01T00:00:00Z",
+  "updatedAt": "2024-01-01T00:00:00Z"
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid input data
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Only drivers can add vehicles
-- `404 Not Found`: Driver not found
-- `409 Conflict`: License plate number already exists
+- `403 Forbidden`: User is not a driver
 - `500 Internal Server Error`: Server error
 
-#### Get Vehicles
+### Get Vehicles
 
 ```http
 GET /drivers/vehicles
@@ -483,30 +634,29 @@ Authorization: Bearer <access_token>
 **Response:**
 
 ```json
-{
-  "vehicles": [
-    {
-      "id": "uuid",
-      "driverId": "uuid",
-      "vehicleType": "cab_economy",
-      "registrationNumber": "KA01AB1234",
-      "model": "Swift Dzire",
-      "make": "Maruti Suzuki",
-      "year": 2023,
-      "createdAt": "2024-01-01T00:00:00Z"
-    }
-  ]
-}
+[
+  {
+    "id": "uuid",
+    "driverId": "uuid",
+    "vehicleType": "cab_economy",
+    "registrationNumber": "KA01AB1234",
+    "model": "Swift",
+    "make": "Maruti",
+    "year": 2020,
+    "status": "active",
+    "createdAt": "2024-01-01T00:00:00Z",
+    "updatedAt": "2024-01-01T00:00:00Z"
+  }
+]
 ```
 
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Only drivers can view vehicles
-- `404 Not Found`: Driver not found
+- `403 Forbidden`: User is not a driver
 - `500 Internal Server Error`: Server error
 
-#### Update Vehicle
+### Update Vehicle
 
 ```http
 PUT /drivers/vehicles/:id
@@ -523,9 +673,9 @@ Authorization: Bearer <access_token>
 ```json
 {
   "vehicleType": "cab_premium", // Optional
-  "model": "Creta", // Optional
-  "make": "Hyundai", // Optional
-  "year": 2024 // Optional
+  "model": "Dzire", // Optional
+  "make": "Maruti", // Optional
+  "year": 2021 // Optional
 }
 ```
 
@@ -537,9 +687,10 @@ Authorization: Bearer <access_token>
   "driverId": "uuid",
   "vehicleType": "cab_premium",
   "registrationNumber": "KA01AB1234",
-  "model": "Creta",
-  "make": "Hyundai",
-  "year": 2024,
+  "model": "Dzire",
+  "make": "Maruti",
+  "year": 2021,
+  "status": "active",
   "createdAt": "2024-01-01T00:00:00Z",
   "updatedAt": "2024-01-01T00:00:00Z"
 }
@@ -547,13 +698,13 @@ Authorization: Bearer <access_token>
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid input data
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Only drivers can update vehicles or Not authorized to update this vehicle
+- `403 Forbidden`: User is not a driver or doesn't own the vehicle
 - `404 Not Found`: Vehicle not found
 - `500 Internal Server Error`: Server error
 
-#### Delete Vehicle
+### Delete Vehicle
 
 ```http
 DELETE /drivers/vehicles/:id
@@ -576,11 +727,13 @@ Authorization: Bearer <access_token>
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
-- `403 Forbidden`: Only drivers can delete vehicles or Not authorized to delete this vehicle
+- `403 Forbidden`: User is not a driver or doesn't own the vehicle
 - `404 Not Found`: Vehicle not found
 - `500 Internal Server Error`: Server error
 
 ## Ride Management
+
+All ride management routes are prefixed with `/rides`.
 
 ### Book Ride
 
@@ -599,13 +752,15 @@ Authorization: Bearer <access_token>
 ```json
 {
   "pickup_location": {
-    "lat": 12.9716,
-    "lng": 77.5946
+    "latitude": 12.9716,
+    "longitude": 77.5946
   },
   "dropoff_location": {
-    "lat": 13.0827,
-    "lng": 77.5877
+    "latitude": 13.0827,
+    "longitude": 77.509
   },
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
   "vehicle_type": "cab_economy",
   "promo_code": "WELCOME50" // Optional
 }
@@ -617,30 +772,29 @@ Authorization: Bearer <access_token>
 {
   "ride_id": "uuid",
   "user_id": "uuid",
-  "driver_id": "uuid",
-  "vehicle_id": "uuid",
-  "pickup_location": "(12.9716,77.5946)",
-  "dropoff_location": "(13.0827,77.5877)",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
   "request_time": "2024-01-01T00:00:00Z",
   "status": "requested",
-  "distance": 15.3,
-  "base_fare": 50.0,
-  "distance_fare": 200.5,
-  "total_fare": 250.5,
-  "promo_code_id": "uuid"
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid input data, vehicle type, or no available drivers
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
 ### Get Ride Details
 
 ```http
-GET /rides/:ride_id
+GET /rides/:id
 ```
 
 **Headers Required:**
@@ -657,34 +811,26 @@ Authorization: Bearer <access_token>
   "user_id": "uuid",
   "driver_id": "uuid",
   "vehicle_id": "uuid",
-  "pickup_location": "(12.9716,77.5946)",
-  "dropoff_location": "(13.0827,77.5877)",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
   "request_time": "2024-01-01T00:00:00Z",
-  "pickup_time": "2024-01-01T00:05:00Z",
-  "dropoff_time": "2024-01-01T00:45:00Z",
+  "pickup_time": "2024-01-01T00:10:00Z",
+  "dropoff_time": "2024-01-01T00:40:00Z",
   "status": "completed",
-  "distance": 15.3,
-  "base_fare": 50.0,
-  "distance_fare": 200.5,
-  "total_fare": 250.5,
-  "promo_code_id": "uuid",
-  "users": {
+  "base_fare": 100,
+  "distance_fare": 150,
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:40:00Z",
+  "user": {
     "name": "John Doe",
-    "phone": "+1234567890"
-  },
-  "drivers": {
-    "user_id": "uuid",
-    "users": {
-      "name": "Driver Name",
-      "phone": "+1987654321"
-    },
-    "current_location": "(12.9716,77.5946)"
-  },
-  "vehicles": {
-    "make": "Maruti Suzuki",
-    "model": "Swift Dzire",
-    "license_plate": "KA01AB1234",
-    "vehicle_type": "cab_economy"
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
   }
 }
 ```
@@ -692,13 +838,72 @@ Authorization: Bearer <access_token>
 **Error Responses:**
 
 - `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User doesn't own the ride
 - `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Get Rides
+
+```http
+GET /rides
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+status: requested | accepted | in_progress | completed | cancelled (Optional)
+ride_id: uuid (Optional)
+```
+
+**Response:**
+
+```json
+[
+  {
+    "ride_id": "uuid",
+    "user_id": "uuid",
+    "driver_id": "uuid",
+    "vehicle_id": "uuid",
+    "pickup_location": "12.9716,77.5946",
+    "dropoff_location": "13.0827,77.5090",
+    "pickup_address": "MG Road, Bengaluru",
+    "dropoff_address": "Hebbal, Bengaluru",
+    "request_time": "2024-01-01T00:00:00Z",
+    "pickup_time": "2024-01-01T00:10:00Z",
+    "dropoff_time": "2024-01-01T00:40:00Z",
+    "status": "completed",
+    "base_fare": 100,
+    "distance_fare": 150,
+    "total_fare": 250,
+    "distance": 15.5,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:40:00Z",
+    "user": {
+      "name": "John Doe",
+      "phone": "+1234567890",
+      "email": "john@example.com",
+      "profilePicture": "https://...",
+      "status": "active"
+    }
+  }
+]
+```
+
+**Error Responses:**
+
+- `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
 ### Cancel Ride
 
 ```http
-PUT /rides/:ride_id/cancel
+PUT /rides/:id/cancel
 ```
 
 **Headers Required:**
@@ -720,34 +925,109 @@ Authorization: Bearer <access_token>
 ```json
 {
   "ride_id": "uuid",
+  "user_id": "uuid",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
+  "request_time": "2024-01-01T00:00:00Z",
   "status": "cancelled",
   "cancellation_reason": "Changed my mind",
-  "updated_at": "2024-01-01T00:00:00Z"
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:05:00Z",
+  "user": {
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
+  }
 }
 ```
 
 **Error Responses:**
 
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User doesn't own the ride or ride cannot be cancelled
 - `404 Not Found`: Ride not found
 - `500 Internal Server Error`: Server error
 
-## Authentication System
-
-### User Registration
-
-#### Sign Up (Update Profile)
+### Accept Ride (Driver Only)
 
 ```http
-POST /auth/signup
-Content-Type: application/json
+PUT /rides/:id/accept
+```
 
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{}
+```
+
+*Note: No request body required. The system will automatically select one of the driver's vehicles.*
+
+**Response:**
+
+```json
 {
-  "phone": "+1234567890",        // Required: Must be a verified phone number
-  "name": "John Doe",           // Optional
-  "email": "john@example.com",  // Optional
-  "profilePicture": "https://...", // Optional
-  "isDriver": false            // Optional, must be true only if user is already registered as a driver
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
+  "request_time": "2024-01-01T00:00:00Z",
+  "status": "accepted",
+  "base_fare": 100,
+  "distance_fare": 150,
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:05:00Z",
+  "user": {
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
+  }
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Driver not available, driver has no vehicles registered, ride not available, driver already assigned to active ride
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, driver account not verified
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Start Ride (Driver Only)
+
+```http
+PUT /rides/:id/start
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "otp": "123456"
 }
 ```
 
@@ -755,28 +1035,413 @@ Content-Type: application/json
 
 ```json
 {
-  "message": "User profile updated successfully"
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
+  "request_time": "2024-01-01T00:00:00Z",
+  "pickup_time": "2024-01-01T00:10:00Z",
+  "status": "in_progress",
+  "base_fare": 100,
+  "distance_fare": 150,
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:10:00Z",
+  "user": {
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
+  }
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid input data
-- `404 Not Found`: User not found (phone number not verified) or Driver profile not found (if isDriver is true)
+- `400 Bad Request`: Ride cannot be started at this stage, invalid or expired OTP
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, not authorized to start this ride
+- `404 Not Found`: Ride not found
 - `500 Internal Server Error`: Server error
 
-**Notes:**
+### Get Ride OTP (For Testing)
 
-- This endpoint only updates existing users who have already verified their phone number
-- If the phone number is not found, the user must first verify their phone number using the OTP system
-- If `isDriver` is true, the user must already have a driver profile
-- New user registration is handled through the OTP verification process
+```http
+GET /rides/:id/otp
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "otp": "123456"
+}
+```
+
+**Error Responses:**
+
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: Not authorized to view this ride OTP
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Get Driver's Today Rides
+
+```http
+GET /rides/driver/today
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+status: requested | accepted | in_progress | completed | cancelled (Optional)
+```
+
+**Response:**
+
+```json
+[
+  {
+    "ride_id": "uuid",
+    "user_id": "uuid",
+    "driver_id": "uuid",
+    "vehicle_id": "uuid",
+    "pickup_location": "12.9716,77.5946",
+    "dropoff_location": "13.0827,77.5090",
+    "pickup_address": "MG Road, Bengaluru",
+    "dropoff_address": "Hebbal, Bengaluru",
+    "request_time": "2024-01-01T00:00:00Z",
+    "pickup_time": "2024-01-01T00:10:00Z",
+    "dropoff_time": "2024-01-01T00:40:00Z",
+    "status": "completed",
+    "base_fare": 100,
+    "distance_fare": 150,
+    "total_fare": 250,
+    "distance": 15.5,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:40:00Z",
+    "user": {
+      "name": "John Doe",
+      "phone": "+1234567890",
+      "email": "john@example.com",
+      "profilePicture": "https://...",
+      "status": "active"
+    }
+  }
+]
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid input
+- `401 Unauthorized`: Invalid token
+- `500 Internal Server Error`: Server error
+
+### Get Driver's All Rides
+
+```http
+GET /rides/driver/all
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+status: requested | accepted | in_progress | completed | cancelled (Optional)
+```
+
+**Response:**
+
+```json
+[
+  {
+    "ride_id": "uuid",
+    "user_id": "uuid",
+    "driver_id": "uuid",
+    "vehicle_id": "uuid",
+    "pickup_location": "12.9716,77.5946",
+    "dropoff_location": "13.0827,77.5090",
+    "pickup_address": "MG Road, Bengaluru",
+    "dropoff_address": "Hebbal, Bengaluru",
+    "request_time": "2024-01-01T00:00:00Z",
+    "pickup_time": "2024-01-01T00:10:00Z",
+    "dropoff_time": "2024-01-01T00:40:00Z",
+    "status": "completed",
+    "base_fare": 100,
+    "distance_fare": 150,
+    "total_fare": 250,
+    "distance": 15.5,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:40:00Z",
+    "user": {
+      "name": "John Doe",
+      "phone": "+1234567890",
+      "email": "john@example.com",
+      "profilePicture": "https://...",
+      "status": "active"
+    }
+  }
+]
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Invalid input
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: Driver profile not found
+- `500 Internal Server Error`: Server error
+
+### Get Available Rides (Driver Only)
+
+```http
+GET /rides/driver/available
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+```
+vehicle_type: bike_lite | bike | auto | cab_economy | cab_premium | cab_xl (Optional)
+```
+
+**Response:**
+
+```json
+[
+  {
+    "ride_id": "uuid",
+    "user_id": "uuid",
+    "pickup_location": "12.9716,77.5946",
+    "dropoff_location": "13.0827,77.5090",
+    "pickup_address": "MG Road, Bengaluru",
+    "dropoff_address": "Hebbal, Bengaluru",
+    "request_time": "2024-01-01T00:00:00Z",
+    "status": "requested",
+    "distance": 0,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z",
+    "user": {
+      "name": "John Doe",
+      "phone": "+1234567890",
+      "email": "john@example.com",
+      "profilePicture": "https://...",
+      "status": "active"
+    }
+  }
+]
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Driver not available, driver already assigned to active ride, driver does not have vehicle of specified type
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, driver account not verified
+- `500 Internal Server Error`: Server error
+
+### Get Driver's Current Ride
+
+```http
+GET /rides/driver/current
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
+  "request_time": "2024-01-01T00:00:00Z",
+  "pickup_time": "2024-01-01T00:10:00Z",
+  "status": "in_progress",
+  "base_fare": 100,
+  "distance_fare": 150,
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:10:00Z",
+  "user": {
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
+  }
+}
+```
+
+**Response when no active ride:**
+
+```json
+null
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Failed to fetch driver current ride
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, driver profile not found
+- `500 Internal Server Error`: Server error
+
+### Generate Early End OTP (Driver Only)
+
+```http
+POST /rides/:id/early-end-otp
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "otp": "123456"
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Early end OTP can only be generated for rides in progress
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, not authorized to generate early end OTP for this ride
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Get Early End OTP (Driver Only)
+
+```http
+GET /rides/:id/early-end-otp
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Response:**
+
+```json
+{
+  "otp": "123456"
+}
+```
+
+**Error Responses:**
+
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, not authorized to view early end OTP for this ride
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
+
+### Complete Ride (Driver Only)
+
+```http
+PUT /rides/:id/complete
+```
+
+**Headers Required:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "early_end_otp": "123456" // Optional, required if early end OTP was generated
+}
+```
+
+**Response:**
+
+```json
+{
+  "ride_id": "uuid",
+  "user_id": "uuid",
+  "driver_id": "uuid",
+  "vehicle_id": "uuid",
+  "pickup_location": "12.9716,77.5946",
+  "dropoff_location": "13.0827,77.5090",
+  "pickup_address": "MG Road, Bengaluru",
+  "dropoff_address": "Hebbal, Bengaluru",
+  "request_time": "2024-01-01T00:00:00Z",
+  "pickup_time": "2024-01-01T00:10:00Z",
+  "dropoff_time": "2024-01-01T00:40:00Z",
+  "status": "completed",
+  "base_fare": 100,
+  "distance_fare": 150,
+  "total_fare": 250,
+  "distance": 15.5,
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:40:00Z",
+  "user": {
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "email": "john@example.com",
+    "profilePicture": "https://...",
+    "status": "active"
+  }
+}
+```
+
+**Error Responses:**
+
+- `400 Bad Request`: Ride cannot be completed at this stage, Early end OTP is required to complete this ride, Invalid or expired early end OTP
+- `401 Unauthorized`: Invalid token
+- `403 Forbidden`: User is not a driver, not authorized to complete this ride
+- `404 Not Found`: Ride not found
+- `500 Internal Server Error`: Server error
 
 ## Maps API
 
-All maps endpoints require authentication.
+All maps routes are prefixed with `/maps`.
 
-### Get Place Suggestions
+### Place Autocomplete
 
 ```http
 GET /maps/places/autocomplete
@@ -791,8 +1456,8 @@ Authorization: Bearer <access_token>
 **Query Parameters:**
 
 ```
-input: string           // Search text
-sessionToken?: string   // Optional session token for billing optimization
+input: "MG Road" (required)
+sessionToken: "unique-session-token" (optional)
 ```
 
 **Response:**
@@ -800,10 +1465,10 @@ sessionToken?: string   // Optional session token for billing optimization
 ```json
 [
   {
-    "description": "Koramangala, Bengaluru, Karnataka, India",
-    "place_id": "ChIJLfyY2E4UrjsRVq4AjI7zgRY",
+    "description": "MG Road, Bengaluru, Karnataka, India",
+    "place_id": "ChIJbU60yXAWrjsR4E9-UejD3_g",
     "structured_formatting": {
-      "main_text": "Koramangala",
+      "main_text": "MG Road",
       "secondary_text": "Bengaluru, Karnataka, India"
     }
   }
@@ -816,7 +1481,7 @@ sessionToken?: string   // Optional session token for billing optimization
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
-### Get Coordinates from Address
+### Geocode
 
 ```http
 GET /maps/geocode
@@ -831,25 +1496,25 @@ Authorization: Bearer <access_token>
 **Query Parameters:**
 
 ```
-address: string        // Address to geocode
+address: "MG Road, Bengaluru" (required)
 ```
 
 **Response:**
 
 ```json
 {
-  "latitude": 12.9279,
-  "longitude": 77.6271
+  "latitude": 12.9716,
+  "longitude": 77.5946
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid address
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
-### Get Place Details
+### Place Details
 
 ```http
 GET /maps/place/details
@@ -864,28 +1529,28 @@ Authorization: Bearer <access_token>
 **Query Parameters:**
 
 ```
-placeId: string       // Google Place ID
+placeId: "ChIJbU60yXAWrjsR4E9-UejD3_g" (required)
 ```
 
 **Response:**
 
 ```json
 {
-  "address": "Koramangala, Bengaluru, Karnataka 560034, India",
+  "address": "MG Road, Bengaluru, Karnataka, India",
   "coordinates": {
-    "latitude": 12.9279,
-    "longitude": 77.6271
+    "latitude": 12.9716,
+    "longitude": 77.5946
   }
 }
 ```
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid place ID
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error
 
-### Get Route Details
+### Directions
 
 ```http
 GET /maps/directions
@@ -900,10 +1565,10 @@ Authorization: Bearer <access_token>
 **Query Parameters:**
 
 ```
-origin[latitude]: number     // Origin latitude
-origin[longitude]: number    // Origin longitude
-destination[latitude]: number    // Destination latitude
-destination[longitude]: number   // Destination longitude
+origin[latitude]: 12.9716
+origin[longitude]: 77.5946
+destination[latitude]: 13.0827
+destination[longitude]: 77.5090
 ```
 
 **Response:**
@@ -911,68 +1576,39 @@ destination[longitude]: number   // Destination longitude
 ```json
 {
   "distance": {
-    "text": "8.2 km",
-    "value": 8200
+    "text": "15.5 km",
+    "value": 15500
   },
   "duration": {
-    "text": "25 mins",
-    "value": 1500
+    "text": "30 mins",
+    "value": 1800
   },
   "polyline": "encoded_polyline_string",
   "coordinates": [
     {
-      "latitude": 12.9279,
-      "longitude": 77.6271
+      "latitude": 12.9716,
+      "longitude": 77.5946
+    },
+    {
+      "latitude": 13.0827,
+      "longitude": 77.509
     }
-    // ... more coordinates for the route
   ],
   "fares": {
-    "bike_lite": {
-      "estimated_fare": 120.5,
-      "fare_breakdown": {
-        "base_fare": 30.0,
-        "distance_fare": 90.5,
-        "minimum_fare": 50.0
-      }
-    },
-    "bike": {
-      "estimated_fare": 150.5,
-      "fare_breakdown": {
-        "base_fare": 40.0,
-        "distance_fare": 110.5,
-        "minimum_fare": 60.0
-      }
-    },
-    "auto": {
-      "estimated_fare": 180.5,
-      "fare_breakdown": {
-        "base_fare": 50.0,
-        "distance_fare": 130.5,
-        "minimum_fare": 70.0
-      }
-    },
     "cab_economy": {
-      "estimated_fare": 250.5,
+      "estimated_fare": 250,
       "fare_breakdown": {
-        "base_fare": 60.0,
-        "distance_fare": 190.5,
-        "minimum_fare": 100.0
+        "base_fare": 100,
+        "distance_fare": 150,
+        "minimum_fare": 100
       }
     },
     "cab_premium": {
-      "estimated_fare": 350.5,
+      "estimated_fare": 350,
       "fare_breakdown": {
-        "base_fare": 80.0,
-        "distance_fare": 270.5,
-        "minimum_fare": 150.0
-      }
-    },
-    "cab_xl": {
-      "estimated_fare": 450.5,
-      "fare_breakdown": {
-        "base_fare": 100.0,
-        "distance_fare": 350.5,
-        "minimum_fare": 200.0
+        "base_fare": 150,
+        "distance_fare": 200,
+        "minimum_fare": 150
       }
     }
   }
@@ -981,6 +1617,6 @@ destination[longitude]: number   // Destination longitude
 
 **Error Responses:**
 
-- `400 Bad Request`: Invalid coordinates or Failed to get route details
+- `400 Bad Request`: Invalid input
 - `401 Unauthorized`: Invalid token
 - `500 Internal Server Error`: Server error

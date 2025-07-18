@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { DriverStatusService } from './driver-status.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { PhoneAuthGuard } from './guards/phone-auth.guard';
 import { TokenModule } from './token/token.module';
@@ -21,7 +22,7 @@ import { JwtStrategy } from './strategy/jwt.strategy';
     TokenModule,
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, PhoneAuthGuard, JwtStrategy],
-  exports: [AuthService, JwtAuthGuard, PhoneAuthGuard],
+  providers: [AuthService, DriverStatusService, JwtAuthGuard, PhoneAuthGuard, JwtStrategy],
+  exports: [AuthService, DriverStatusService, JwtAuthGuard, PhoneAuthGuard],
 })
 export class AuthModule {}

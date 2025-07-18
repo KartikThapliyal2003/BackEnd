@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
   Response,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from './supabase/supabase.service';
@@ -85,6 +86,7 @@ export class AuthService {
           .insert({
             user_id: user.user_id,
             verification_status: 'pending',
+            is_online: false,
             is_available: false,
           });
 
@@ -127,7 +129,7 @@ export class AuthService {
     res.cookie('refresh_token', refreshToken, {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: "strict",
       maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
@@ -218,7 +220,7 @@ export class AuthService {
       res.cookie('refresh_token', newRefreshToken, {
         httpOnly: true,
         secure: true,
-        sameSite: 'strict',
+        sameSite: "strict",
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
@@ -253,7 +255,7 @@ export class AuthService {
     res.clearCookie('refresh_token', {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: "strict",
       path: '/',
     });
   }
@@ -271,7 +273,7 @@ export class AuthService {
     res.clearCookie('refresh_token', {
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: "strict",
       path: '/',
     });
   }
@@ -314,6 +316,7 @@ export class AuthService {
         license_number,
         verification_status,
         current_location,
+        is_online,
         is_available,
         total_rides,
         average_rating,
@@ -363,6 +366,7 @@ export class AuthService {
       email?: string;
       address?: string;
       isDriver?: boolean;
+      licenseNumber?: string;
     },
   ) {
     const updateData: any = {};
@@ -383,18 +387,31 @@ export class AuthService {
       throw new Error(`Failed to update profile: ${error.message}`);
     }
 
-    // If user is a driver and address is provided, update driver's address
-    if (dto.isDriver && dto.address) {
-      const { error: driverError } = await this.supabaseService
-        .getClient()
-        .from('drivers')
-        .update({ address: dto.address })
-        .eq('user_id', userId);
+    // If user is a driver, update driver-specific fields
+    if (dto.isDriver) {
+      const driverUpdateData: any = {};
+      
+      if (dto.address) {
+        driverUpdateData.address = dto.address;
+      }
+      
+      if (dto.licenseNumber) {
+        driverUpdateData.license_number = dto.licenseNumber;
+      }
 
-      if (driverError) {
-        throw new Error(
-          `Failed to update driver address: ${driverError.message}`,
-        );
+      // Only update if there are fields to update
+      if (Object.keys(driverUpdateData).length > 0) {
+        const { error: driverError } = await this.supabaseService
+          .getClient()
+          .from('drivers')
+          .update(driverUpdateData)
+          .eq('user_id', userId);
+
+        if (driverError) {
+          throw new Error(
+            `Failed to update driver profile: ${driverError.message}`,
+          );
+        }
       }
     }
 
@@ -411,12 +428,39 @@ export class AuthService {
 
   async uploadProfilePicture(userId: string, file: Express.Multer.File) {
     try {
+      // First, get the current profile picture URL if it exists
+      const { data: user, error: fetchError } = await this.supabaseService
+        .getClient()
+        .from('users')
+        .select('profile_picture')
+        .eq('user_id', userId)
+        .single();
+
+      if (fetchError) {
+        throw new Error(`Failed to fetch user profile: ${fetchError.message}`);
+      }
+
+      // If there's an existing profile picture, delete it from storage
+      if (user.profile_picture) {
+        try {
+          // Extract the path from the URL (remove the base URL part)
+          const urlParts = user.profile_picture.split('/');
+          const path = urlParts.slice(-2).join('/'); // Get userId/filename
+          await this.storageService.deleteFile('profile_pictures', path);
+        } catch (deleteError) {
+          console.warn(`Failed to delete old profile picture: ${deleteError.message}`);
+          // Continue with upload even if deletion fails
+        }
+      }
+
+      // Upload the new file
       const publicUrl = await this.storageService.uploadFile(
         file,
         'profile_pictures',
         `${userId}/${file.originalname}`,
       );
 
+      // Update the user record with the new URL
       const { error: updateError } = await this.supabaseService
         .getClient()
         .from('users')
@@ -445,11 +489,24 @@ export class AuthService {
     },
   ) {
     try {
-      // First check if user is a driver
+      // Validate file types if files are provided
+      const allowedMimeTypes = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
+      
+      if (files.licenseFile?.[0] && !allowedMimeTypes.includes(files.licenseFile[0].mimetype)) {
+        throw new BadRequestException('License file must be JPEG, PNG, or PDF');
+      }
+      if (files.insuranceFile?.[0] && !allowedMimeTypes.includes(files.insuranceFile[0].mimetype)) {
+        throw new BadRequestException('Insurance file must be JPEG, PNG, or PDF');
+      }
+      if (files.rcFile?.[0] && !allowedMimeTypes.includes(files.rcFile[0].mimetype)) {
+        throw new BadRequestException('RC file must be JPEG, PNG, or PDF');
+      }
+
+      // First check if user is a driver and get existing document paths
       const { data: driver, error: driverError } = await this.supabaseService
         .getClient()
         .from('drivers')
-        .select('driver_id')
+        .select('driver_id, license_file_path, insurance_file_path, rc_file_path')
         .eq('user_id', userId)
         .single();
 
@@ -457,7 +514,37 @@ export class AuthService {
         throw new NotFoundException('Driver profile not found');
       }
 
-      // Upload files and get URLs
+      // Check if any new files are being uploaded
+      const hasNewFiles = files.licenseFile?.[0] || files.insuranceFile?.[0] || files.rcFile?.[0];
+      
+      if (hasNewFiles) {
+        console.log(`New files detected for user ${userId}, preparing to replace existing documents`);
+        
+        // Log new file details
+        if (files.licenseFile?.[0]) {
+          console.log(`New license file: ${files.licenseFile[0].originalname}, size: ${files.licenseFile[0].size} bytes`);
+        }
+        if (files.insuranceFile?.[0]) {
+          console.log(`New insurance file: ${files.insuranceFile[0].originalname}, size: ${files.insuranceFile[0].size} bytes`);
+        }
+        if (files.rcFile?.[0]) {
+          console.log(`New RC file: ${files.rcFile[0].originalname}, size: ${files.rcFile[0].size} bytes`);
+        }
+        
+        // Delete entire user folder to ensure clean replacement
+        try {
+          console.log(`Attempting to delete entire user folder: ${userId}/`);
+          await this.storageService.deleteFolder('driver_documents', `${userId}/`);
+          console.log(`Successfully deleted user folder: ${userId}/`);
+        } catch (deleteError) {
+          console.warn(`Failed to delete user folder ${userId}/: ${deleteError.message}`);
+          // Continue with upload even if deletion fails
+        }
+      } else {
+        console.log('No new files to upload - proceeding with document details update only');
+      }
+
+      // Upload new files and get URLs
       const licenseFileUrl = files.licenseFile?.[0]
         ? await this.storageService.uploadFile(
             files.licenseFile[0],
@@ -491,6 +578,9 @@ export class AuthService {
         rc_number: dto.rcNumber,
         rc_expiry_date: dto.rcExpiryDate,
         documents_verification_status: 'pending',
+        documents_verified_by: null,
+        documents_verification_date: null,
+        documents_rejection_reason: null,
       };
 
       if (licenseFileUrl) {
@@ -514,6 +604,17 @@ export class AuthService {
           `Failed to update document details: ${updateError.message}`,
         );
       }
+
+      // Log summary of the operation
+      const uploadedFiles: string[] = [];
+      if (licenseFileUrl) uploadedFiles.push('license');
+      if (insuranceFileUrl) uploadedFiles.push('insurance');
+      if (rcFileUrl) uploadedFiles.push('RC');
+      
+      console.log(`Document upload completed for user ${userId}:`);
+      console.log(`- Files uploaded: ${uploadedFiles.join(', ') || 'none'}`);
+      console.log(`- Folder replaced: ${hasNewFiles ? 'Yes' : 'No'}`);
+      console.log(`- Document numbers updated: license=${dto.licenseNumber}, insurance=${dto.insuranceNumber}, RC=${dto.rcNumber}`);
 
       return {
         message: 'Documents uploaded successfully',
